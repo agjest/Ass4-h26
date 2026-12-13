@@ -59,3 +59,219 @@ library(sandwich)
 Vi benytter pakken restatapi for å kommunisere med Eurostat for å hente inn regionale BNP data og befolkningsdata direkte fra Eurostat ved hjelp av et API.
 
 # 2 Toc Eurostat
+
+```{r}
+toc_txt <- get_eurostat_toc(mode = "txt")
+```
+
+```{r}
+View(toc_txt)
+```
+
+# 3 GDP NUTS3
+
+Vi søker etter tabeller som inneholder GDP og NUTS 3 i Eurostats innholdsfortegnelse. Inkluderer store om små bokstaver i søket. Vi benytter filter () for å filtrere ut relevante tabeller og select () for å beholde kolonnene title og code. Resultatet lagres i gdp_tabs.
+
+```{r}
+gdp_tabs <- toc_txt |> 
+  # Regex AND external to regex
+  filter(
+    str_detect(
+      string = title,
+      # For å matche både små og store bokstaver
+      pattern = '[Gg][Dd][Pp]'
+      # AND vha. &
+    ) &
+      str_detect(
+        string = title,
+        # For å matche både små og store bokstaver og
+        # space eller ikke før 3
+        pattern = '[Nn][Uu][Tt][Ss]\\s*3'
+      )
+  ) |> 
+  select(title, code)
+```
+
+Vi finner to tabeller listet i gps_txt.
+
+```{r}
+gdp_tabs |> 
+  select(title, code) |> 
+  flextable()  |> 
+  width(1, width = 3.5) |> 
+  width(2, width = 1.5)
+```
+
+Vi benytter datasettet nama_10r_3gdp. Vi undersøker datasettets struktur for å identifisere relevante variabler og enheter. Denne informasjonen brukes til å definere relevante filtre ved innhenting av data fra Eurostat.
+
+```{r}
+# description nama_10r_3gdp
+dsd_gdp <- get_eurostat_dsd("nama_10r_3gdp")
+```
+
+Vi filtrerer dsd_gdp for å undersøke hvilke frekvenser og måleenheter som er tilgjengelige i datasettet. Denne informasjonen benyttes til å definere filtrene ved innhenting av BNP-data fra Eurostat.
+
+```{r}
+dsd_gdp |> 
+  filter(concept %in% c('freq', 'unit')) |> 
+  flextable()  |> 
+  width(j = 1, width = 1) |> 
+  width(j = 2, width = 2) |> 
+  width(j = 3, width = 2)
+```
+
+```{r}
+dsd_gdp |> 
+  filter(concept %in% c('geo')) |> 
+  head(n = 10) |> 
+  flextable()  |> 
+  width(j = 1, width = 1) |> 
+  width(j = 2, width = 2) |> 
+  width(j = 3, width = 2)
+```
+
+Formulerer følgende spørring mot Eurostat:
+
+```{r}
+#| lst-label: lst-nama
+#| lst-cap: Henter GDP data på NUTS3 nivå.
+#| eval: true
+#| cache: true
+# Gross domestic product (GDP) at current market prices by NUTS 3 regions 
+# id: nama_10r_3gdp
+# Vi velger å hente samtlige soner for så å filtrere ut de få vi ikke trenger
+gdp <- get_eurostat_data(
+  id = "nama_10r_3gdp",
+  filters = list(
+    # neste linje viser hvordan vi kunne ha hentet ut data
+    # for spesifiserte land
+    # geo = c("AT", "DE", "DK", "FR"),
+    nuts_level = "3",
+    unit = "MIO_PPS_EU27_2020"
+  ),
+  exact_match = FALSE,
+  date_filter = 2000:2024,
+  stringsAsFactors = FALSE
+) |> 
+  mutate(
+    gdp_n3 = 1000000 * values
+  ) |> 
+  select(-c(unit, values)) |> 
+  # Vil bare ha NUTS 3 nivå (5 karakterer). Vil aggregere selv til NUTS2,
+  # NUTS1 og NUTSc  
+  filter(str_length(geo) == 5) |> 
+  as_tibble()
+```
+
+```{r}
+dim(gdp)
+```
+
+```{r}
+gdp
+```
+
+Vi fjerner observasjoner med NUTS 3-koder som slutter på ZZZ, ettersom disse representerer verdiskapning som ikke kan fordeles på de enkelte NUTS 3-regionene.
+
+```{r}
+gdp <- gdp |>
+  filter(!str_ends(geo, "ZZZ"))
+```
+
+For regionene i Irland mangler det BNP-data for årene 2015, 2016 og 2017. Vi benytter complete () for å gjøre de manglende observasjonene eksplisitte som NA.
+
+```{r}
+gdp <- gdp |>
+  group_by(geo) |>
+  complete(time = as.character(
+    seq(min(as.numeric(time)),
+        max(as.numeric(time)))
+  )) |>
+  ungroup()
+```
+
+Vi benytter så linær interpolering ved hjelp av zoo::na.approx () for å estimere manglende BNP-verdier for regionene i Irland i perioden 2015-2017.
+
+```{r}
+gdp <- gdp |>
+  group_by(geo) |>
+  arrange(time, .by_group = TRUE) |>
+  mutate(
+    gdp_n3 = if_else(
+      str_starts(geo, "IE") &
+        time %in% c("2015", "2016", "2017") &
+        is.na(gdp_n3),
+      zoo::na.approx(gdp_n3,
+                     x = as.numeric(time),
+                     na.rm = FALSE),
+      gdp_n3
+    )
+  ) |>
+  ungroup()
+```
+
+Vi undersøker hvilke land som ikke har rapportert BNP-data for 2024, ved å identifisere landene som mangler gyldige observasjoner for dette året.
+
+```{r}
+missing_2024 <- gdp |>
+  mutate(n0 = str_sub(geo, 1, 2)) |>
+  group_by(n0) |>
+  summarise(
+    has_2024 = any(time == "2024" & !is.na(gdp_n3)),
+    .groups = "drop"
+  ) |>
+  filter(!has_2024) |>
+  select(n0)
+
+missing_2024
+```
+
+For landene som mangler BNP-data for 2024, benytter vi linær eksrapolering. Vi tar utgangspunkt i endringen i BNP fra 2022 til 2023 og forutsetter at den samme absolutte endringen videreføres fra 2023 til 2024. Beregningen gjennomføres for hver NUTS 3 region. Metoden er enkel men innebærer usikkerhet ettersom den forutsetter at den siste observerte utviklingen fortsetter.
+
+```{r}
+gdp_2024 <- gdp |>
+  filter(str_sub(geo, 1, 2) %in% missing_2024$n0,
+         time %in% c("2022", "2023")) |>
+  pivot_wider(
+    names_from = time,
+    values_from = gdp_n3
+  ) |>
+  mutate(
+    time = "2024",
+    gdp_n3 = `2023` + (`2023` - `2022`)
+  ) |>
+  select(geo, time, gdp_n3)
+```
+
+Deretter legger vi til de estimerte verdiene i datasettet.
+
+```{r}
+gdp <- gdp |>
+  rows_patch(gdp_2024,
+             by = c("geo", "time"),
+             unmatched = "ignore") |>
+  bind_rows(
+    anti_join(gdp_2024, gdp,
+              by = c("geo", "time"))
+  ) |>
+  arrange(geo, time)
+```
+
+Tester etter interpolering og ekstrapolering.
+
+```{r}
+gdp_check <- gdp |>
+  mutate(n0 = str_sub(geo, 1, 2)) |>
+  group_by(n0, geo) |>
+  summarise(antall = sum(!is.na(gdp_n3)),
+            .groups = "drop") |>
+  group_by(n0) |>
+  summarise(
+    min = min(antall),
+    maks = max(antall),
+    diff = maks - min,
+    .groups = "drop"
+  )
+
+gdp_check
+```
