@@ -1,0 +1,41 @@
+---
+title: "Arbeidskrav 4 - Regional verdiskaping i Europa"
+author: "maa, em, mfe"
+date: last-modified
+date-format: "dddd D MMM, YYYY"
+
+lang: nb
+papersize: a4
+
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    code-tools: true
+    number-sections: true
+  
+  typst:
+    toc: true
+    number-sections: true
+
+execute:
+  warning: false
+  message: false
+
+abstract: (kort sammendrag)
+---
+
+# Pakker vi har brukt
+
+```{r}
+# Pakkene vi har brukt
+
+library(tidyverse)
+library(restatapi)
+library(flextable)
+```
+
+# Innledning
+
+I denne oppgaven undersøker vi regionale forskjeller i økonomisk verdisaping i Europa i perioden 2000-2024. Vi tar utgangspunkt i regionale BNP- og befolkingsdata fra Eurostat. Vi tar utgangspunkt i NUTS3-regioner, som er mindre geografiske områder i Europa. Ved å bearbeide data har vi muligheten til å undersøke forskjeller på flere regionale nivåer. Vi bruker blant annet BNP per innbygger og Gini-koeffisienter for å undersøke hvordan den økonomiske verdiskapingen er fordelt mellom regionene.
