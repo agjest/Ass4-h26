@@ -39,3 +39,23 @@ library(flextable)
 # Innledning
 
 I denne oppgaven undersøker vi regionale forskjeller i økonomisk verdisaping i Europa i perioden 2000-2024. Vi tar utgangspunkt i regionale BNP- og befolkingsdata fra Eurostat. Vi tar utgangspunkt i NUTS3-regioner, som er mindre geografiske områder i Europa. Ved å bearbeide data har vi muligheten til å undersøke forskjeller på flere regionale nivåer. Vi bruker blant annet BNP per innbygger og Gini-koeffisienter for å undersøke hvordan den økonomiske verdiskapingen er fordelt mellom regionene.
+
+```{r}
+#| label: setup
+#| message: false
+library(tidyverse)
+library(readxl)
+library(restatapi)
+library(DescTools)
+library(ggrepel)
+library(flextable)
+library(modelr)
+library(broom)
+library(sandwich)
+```
+
+# 1 Restatapi
+
+Vi benytter pakken restatapi for å kommunisere med Eurostat for å hente inn regionale BNP data og befolkningsdata direkte fra Eurostat ved hjelp av et API.
+
+# 2 Toc Eurostat
