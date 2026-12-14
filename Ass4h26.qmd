@@ -458,7 +458,10 @@ Vi beregner BNP per innbygger ved å dividere BNP på befolkningen i hver NUTS3-
 ```{r}
 eu_data <- eu_data |>
   select(-any_of("unit")) |>
-  mutate(gdp_pc_n3 = gdp_n3 / (values * 1000))
+  mutate(
+    values = values * 1000,
+    gdp_pc_n3 = gdp_n3 / values
+  )
 
 dim(eu_data)
 ```
@@ -585,3 +588,140 @@ eu_data |>
   distinct() |> 
   print(n = 30)
 ```
+
+# 5 Beregning av Gini på NUTS2, NUTS1 og NUTS c nivå
+
+Vi beregner Gini-koeffisienten for hvert år på NUTS2-, NUTS1-, og NUTSc– og EU-nivå for å undersøke forskjeller i verdiskapning per inbygger mellom regionene. En gini-koeffisient nær 0 indikerer små forskjeller, mens en verdi nær 1 indikerer store forskjeller.
+
+## 5.2
+
+### i)
+
+Beregner Gini-koeffisienter på NUTS2-nivå.
+
+```{r}
+gini_n2 <- eu_data |>
+  group_by(n2, time, n1, nc, nc_name) |> 
+  summarise(
+    gini_n2 = DescTools::Gini(gdp_pc_n3, weights = pop_n3, na.rm = TRUE),
+    pop_n2 = sum(pop_n3),
+    gdp_n2 = sum(gdp_n3),
+    gdp_pc_n2 =  gdp_n2 / pop_n2,
+    num_reg_n2 = n(),
+    .groups = "drop"
+  ) 
+```
+
+### ii)
+
+Vi finner antall NUTS3-regioner som finnes i hver NUTS2-region. Gir denne variablen navnet num_reg_n2
+
+```{r}
+gini_n2 |>
+  select(n2, time, num_reg_n2)
+```
+
+### iii)
+
+Vi beregner samlet befolkning og GDP på NUTS2-nivå ved å summere verdiene or NUTS3-regionene innenfor hver NUTS2-region. Resultatet er allerede lagret i tibbelen gini_n2.
+
+```{r}
+gini_n2 |>
+  select(n2, time, pop_n2, gdp_n2, gdp_pc_n2)
+```
+
+## 5.3
+
+### i)
+
+Vi benytter summary () for å undersøke deskriptiv statistikk for Gini-koeffisienten, antall NUTS3-regioner, befolkning GDP og GDP per capita på NUTS2-nivå.
+
+```{r}
+gini_n2 |>
+  select(gini_n2, num_reg_n2, pop_n2, gdp_n2, gdp_pc_n2) |>
+  summary()
+```
+
+### ii)
+
+Den minste Gini-koeffisienten er 0,0002324 mens den største er 0,4810159. Den minste verdien indikerer en tilnærmet jevn fordeling av verdiskapning mellom NUTS3-regionene, mens den største verdien indikerer betydelig større regionale forskjeller.
+
+### iii)
+
+Vi har 1028 manglende verdier (NA) for variabelen gini_n2. Dette er 53 færre enn lærerens resultat på 1081.
+
+### iv)
+
+Det minste antallet NUTS3-regioner innenfor en NUTS2-region er 1, mens det største antallet er 23. Dette fremkommer av minimuns og maksimumsverdiene for num_reg_n2 i summary () fra oppgave i.
+
+## 5.4
+
+```{r}
+gini_n2 |>
+  filter(gini_n2 < 0.001) |>
+  select(n2, nc_name, time, gini_n2, num_reg_n2)
+```
+
+Vi benytter filter () for å identifisere observasjoner med en gini-koeffisient mindre enn 0.001. Deretter undersøker vi hva som kjennetegner disse regionene, blant annet NUTS3-regioner. Det som kjennetegner de fire observasjonene er at NUTS2-regionene består kun av to NUTS3-regioner.
+
+## 5.5
+
+Vi beregner Gini-koeffisienter på NUTS1-nivå med utgangspunkt i GDP per capita og befolkning på NUTS3-nivå. Befolkningen benyttes som vekter, og resultatet lagres i gini_n1.
+
+```{r}
+gini_n1 <- eu_data |>
+  group_by(n1, time, nc, nc_name) |>
+  summarise(
+    gini_n1 = DescTools::Gini(gdp_pc_n3, weights = pop_n3, na.rm = TRUE),
+    pop_n1 = sum(pop_n3),
+    gdp_n1 = sum(gdp_n3),
+    gdp_pc_n1 = gdp_n1 / pop_n1,
+    num_reg_n1 = n(),
+    .groups = "drop"
+  )
+```
+
+```{r}
+gini_n1 |> 
+  select(gini_n1, num_reg_n1, gdp_n1, pop_n1, gdp_pc_n1) |> 
+  summary() |> 
+  print(width = 76)
+```
+
+Gini-koeffisienten på NUTS1-nivå varierer fra 0,01601 til 0,43332. Antall manglende verdier (NA) er 238. Videre ser vi at antall NUTS3-regioner innenfor hver NUTS1-region varierer fra 1 til 96.
+
+## 5.6
+
+### i)
+
+Vi beregner Gini-koeffisienter nasjonsnivå på GDP per capita og befolkning på NUTS3-nivå. Befolkningen benyttes som vekter. Resultatetene lagres i en tibble kalt gini_nc.
+
+```{r}
+gini_nc <- eu_data |>
+  group_by(nc, time, nc_name) |>
+  summarise(
+    gini_nc = DescTools::Gini(gdp_pc_n3, weights = pop_n3, na.rm = TRUE),
+    pop_nc = sum(pop_n3),
+    gdp_nc = sum(gdp_n3),
+    gdp_pc_nc = gdp_nc / pop_nc,
+    num_reg_nc = n(),
+    .groups = "drop"
+  )
+```
+
+Vårt summary viser:
+
+```{r}
+gini_nc |> 
+  select(gini_nc, num_reg_nc, gdp_nc, pop_nc, gdp_pc_nc) |> 
+  summary() |> 
+  print(width = 80)
+```
+
+### ii)
+
+Gini-koeffisienten på landnivå varierer fra 0,1113 til 0,3987, med et gjennomsnitt på 0,2147. Dette gir en variasjonsbredde på 0,2874. Resultatet viser at det er forskjeller i hvor jevnt GDP per capita er fordelt mellom NUTS3-regionene innad i landene over perioden.
+
+### iii)
+
+Antall NUTS3-regioner per land varierer fra 1 til 400, med et gjennomsnitt på 42,54, og en median på 20. Dette viser at det er store forskjeller i antall NUTS3-regioner mellom landene.
