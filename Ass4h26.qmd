@@ -275,3 +275,313 @@ gdp_check <- gdp |>
 
 gdp_check
 ```
+
+# 4 Population demo r_pjanaggr3
+
+## 4.1 
+
+Vi søker i Eurostats innholdsfortegnelse etter tabeller som inneholder både populasjon og NUTS 3. Vi benytter regulære uttrykk for å inkludere ulike skrivemåter og både små og store bokstaver.
+
+```{r}
+pop_tabs <- toc_txt |>
+  filter(
+    str_detect(
+      string = title,
+      pattern = "[Pp]opulation"
+    ) &
+      str_detect(
+        string = title,
+        pattern = "[Nn][Uu][Tt][Ss]\\s*3"
+      )
+  ) |>
+  select(title, code)
+
+pop_tabs
+```
+
+Presenterer resultatet i en oversiktlig tabell.
+
+```{r}
+pop_tabs |>
+  flextable() |>
+  autofit()
+```
+
+## 4.2 
+
+### i) 
+
+Finner koden for «Average annual population to calculate regional GDP data (thousand persons) by NUTS 3 regions». Koden er nama_10r_3popgdp.
+
+### ii)
+
+Vi henter Data structure definition for tabellen nama_10r_3popgdp for å undersøke hvilke variabler og koder datasettet inneholder. Informasjonen benyttes for å definere filtrene ved innhenting av befolkningsdata.
+
+```{r}
+dsd_pop <- get_eurostat_dsd("nama_10r_3popgdp")
+
+dsd_pop
+```
+
+### iii)
+
+Vi henter årlige befolkningsdata fra Eurostat mellom 2000-2024. Vi benytter totalbefolkningen uten å skille mellom kjønn og alder. Datasettet lagres som "pop".
+
+```{r}
+pop <- get_eurostat_data(
+  "nama_10r_3popgdp",
+  filters = list(
+    freq = "A",
+    unit = "THS"
+  ),
+  date_filter = 2000:2024
+)
+
+pop
+```
+
+### iv)
+
+Vi benytter filter () og str_length () for å beholde observasjoner med regionkode på fem tegn. Dette begrenser datasettet på et NUTS3-nivå, slik at vi senere kan gjennomføre vår egen aggregering.
+
+```{r}
+pop <- pop |>
+  filter(str_length(geo) == 5)
+
+pop
+```
+
+### v)
+
+Konverterer datasettet til en tibble.
+
+```{r}
+pop <- pop |>
+  as_tibble()
+
+pop
+```
+
+Identifiserer land som mangler befolkningsdata.
+
+```{r}
+missing_pop_2024 <- pop |>
+  mutate(n0 = str_sub(geo, 1, 2)) |>
+  group_by(n0) |>
+  summarise(
+    has_2024 = any(time == "2024" & !is.na(values)),
+    .groups = "drop"
+  ) |>
+  filter(!has_2024) |>
+  select(n0)
+
+missing_pop_2024
+```
+
+Vi benytter linær ekstrapolering for å estimere manglende befolkningsdata for 2024. Vi tar utgangspunkt i befolkningsendringen fra 2022 til 2023 og forutsetter at endringen videreføres til 2024.
+
+```{r}
+pop_2024 <- pop |>
+  filter(!is.na(values), time != "2024") |>
+  mutate(time = as.integer(as.character(time))) |>
+  group_by(geo) |>
+  arrange(time, .by_group = TRUE) |>
+  slice_tail(n = 2) |>
+  filter(n() == 2) |>
+  summarise(
+    values = last(values) +
+      (2024 - last(time)) *
+      (last(values) - first(values)) /
+      (last(time) - first(time)),
+    time = "2024",
+    .groups = "drop"
+  ) |>
+  select(geo, time, values)
+```
+
+Legger til de ekstrapolerte befolkningsverdiene inn i det opprinnelige datasettet pop.
+
+```{r}
+pop <- pop |>
+  rows_patch(pop_2024,
+             by = c("geo", "time"),
+             unmatched = "ignore") |>
+  bind_rows(
+    anti_join(pop_2024, pop,
+              by = c("geo", "time"))
+  ) |>
+  arrange(geo, time)
+
+dim(pop)
+```
+
+Etter ekstrapoleringen kontrollerer vi at samtlige NUTS3-regioner har gyldige befolknigsdata for 2024. Kontrollen viser at ingen regioner mangler verdier for dette året.
+
+## 4.3
+
+### i)
+
+Vi benytter left_join () for å slå sammen BNP-data og befolkningsdata basert på regionkode (geo) og år (time). Vi bruker gdp som venstre tabell or å beholde alle BNP-observasjonene. Resultatet lagres som gdp_pop.
+
+```{r}
+gdp_pop <- gdp |>
+  left_join(pop, by = c("geo", "time"))
+
+gdp_pop
+```
+
+### ii)
+
+```{r}
+eu_data <- gdp_pop %>%
+  # Trenger ikke ZZ sonene som er en slag oppsamlingssone
+  # for ikke fordelte verdier
+  filter(!str_sub(geo, 3, 4) == "ZZ") |> 
+  # Drop the EFTA countries Switzerland and Norway
+  filter(!str_sub(geo, 1, 2) %in% c("CH", "NO")) |> 
+  # Drop the EU countries Netherlands and Portugal
+  filter(!str_sub(geo, 1, 2) %in% c("NL", "PT")) |> 
+  # Drop candidate country Monte Negro because of data
+  filter(!str_sub(geo, 1, 2) %in% c("ME")) |> 
+  # Drop a region of France in the Indian Ocean (Outre-mer); Mayotte
+  # because of missing data
+  filter(!geo == "FRY50") |> 
+  # note that a few countries will have missing data for
+  # some years at the start of the period
+  filter(time > 1999 & time < 2025)
+```
+
+### iii)
+
+Vi beregner BNP per innbygger ved å dividere BNP på befolkningen i hver NUTS3-region. Befolkningsdata multipliseres med 1000 for å konvertere fra tusen personer til antall personer.
+
+```{r}
+eu_data <- eu_data |>
+  select(-any_of("unit")) |>
+  mutate(gdp_pc_n3 = gdp_n3 / (values * 1000))
+
+dim(eu_data)
+```
+
+### iv)
+
+Unversøker om datasettet har manglende verdier.
+
+```{r}
+eu_data |>
+  filter(is.na(gdp_n3) |
+           is.na(values) |
+           is.na(gdp_pc_n3)) |>
+  dim()
+```
+
+```{r}
+eu_data |>
+  filter(is.na(gdp_pc_n3)) |>
+  count(geo)
+```
+
+## 4.4
+
+Endrer navnet på geo til n3 og benytter str_sub () for å opprettholde variablene n1 og n2 og nc. Dette gjør det mulig å aggregere dataene til ulike ragionale nivåer og nasjonsnivå.
+
+```{r}
+eu_data <- eu_data |>
+  rename(n3 = geo) |>
+  mutate(
+    n2 = str_sub(n3, 1, 4),
+    n1 = str_sub(n3, 1, 3),
+    nc = str_sub(n3, 1, 2)
+  )
+
+eu_data
+```
+
+## 4.5
+
+Endrer navn på variabel.
+
+```{r}
+eu_data <- eu_data |>
+  rename(pop_n3 = values)
+```
+
+Undersøker om det finnes nullverdier.
+
+```{r}
+eu_data |>
+  filter(pop_n3 == 0)
+```
+
+Undersøkelsen viser at det er ingen NUTS3-regioner med nullverdier. Det er derfor ikke nødvendig å erstatte noen verdier med NA.
+
+## 4.6
+
+Vi undersøker hvor mange NUTS3-regioner det finnes i hvert land ved å gruppere datasettet etter landkode og telle antall ulike regionkoder.
+
+```{r}
+eu_data |>
+  group_by(nc) |>
+  summarise(Antall = n_distinct(n3)) |>
+  flextable() |>
+  autofit()
+```
+
+## 4.7
+
+Vi benytter summary() for å undersøke mindre og største verdi, samt antall manglende verdier (NA) for GDP per capita på NUTS3-nivå.
+
+```{r}
+eu_data |>
+  select(gdp_pc_n3) |>
+  summary()
+```
+
+Resultatet viser at minste verdi for GDP per capita er 2 196, mens største verdi er 199 863. Datasettet inneholder 434 manglende verdier (NA).
+
+## 4.8
+
+Benytter case_when() for å opprette variabelen nc_name, som inneholder landets navn basert på landkodene i nc.
+
+```{r}
+eu_data <- eu_data |>
+  mutate(nc_name = case_when(
+    nc == "AL" ~ "Albania",
+    nc == "AT" ~ "Østerrike",
+    nc == "BE" ~ "Belgia",
+    nc == "BG" ~ "Bulgaria",
+    nc == "CY" ~ "Kypros",
+    nc == "CZ" ~ "Tsjekkia",
+    nc == "DE" ~ "Tyskland",
+    nc == "DK" ~ "Danmark",
+    nc == "EE" ~ "Estland",
+    nc == "EL" ~ "Hellas",
+    nc == "ES" ~ "Spania",
+    nc == "FI" ~ "Finland",
+    nc == "FR" ~ "Frankrike",
+    nc == "HR" ~ "Kroatia",
+    nc == "HU" ~ "Ungarn",
+    nc == "IE" ~ "Irland",
+    nc == "IT" ~ "Italia",
+    nc == "LT" ~ "Litauen",
+    nc == "LU" ~ "Luxembourg",
+    nc == "LV" ~ "Latvia",
+    nc == "MK" ~ "Nord-Makedonia",
+    nc == "MT" ~ "Malta",
+    nc == "PL" ~ "Polen",
+    nc == "RO" ~ "Romania",
+    nc == "RS" ~ "Serbia",
+    nc == "SE" ~ "Sverige",
+    nc == "SI" ~ "Slovenia",
+    nc == "SK" ~ "Slovakia",
+    nc == "TR" ~ "Tyrkia",
+    TRUE ~ NA_character_
+  ))
+```
+
+```{r}
+eu_data |> 
+  select(nc_name, nc) |> 
+  distinct() |> 
+  print(n = 30)
+```
