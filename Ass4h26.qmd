@@ -850,3 +850,279 @@ gini_NUTSeu_nest |>
 ```
 
 ## Ser EUs regionalpolitikk ut til å virke? 
+
+Plottet viser at Gini-koeffisienten har hatt en synkende utvikling i perioden 2000-2024. Dette indikerer at forskjellene i verdiskaping per innbygger mellom regionene har blitt mindre over tid. Utviklingen samsvarer derfor med formålet med EUs regionalpolitkk. Vi kan likevel ikke fastslå at støtteordningene er årsaken til utjevningen, ettersom også andre faktorer kan ha påvirket utviklingen.
+
+Vi observerer utviklingen over tid, men har ikke undersøkt en kausal sammenhengen mellom støtteordningene og regional ulikhet. I tillegg varierer dekningen av regioner over perioden.
+
+## Slå sammen de nestede datasettene
+
+For å samle dataene fra de ulike geografiske nivåene benytter vi left_join( ). Vi tar utgangspunkt i det nestede datasettet på NUTS3-nivå og legger til de nestede datasettene på NUTS2-, NUTS1- og nasjonsnivå. Sammenslåingen baseres på landkode og landnavn.
+
+```{r}
+eu_data_nested <- gini_n3_nest |>
+  left_join(
+    gini_NUTS2_nest,
+    by = join_by(nc_name, nc)
+  ) |>
+  left_join(
+    gini_NUTS1_nest,
+    by = join_by(nc_name, nc)
+  ) |>
+  left_join(
+    gini_NUTSc_nest,
+    by = join_by(nc_name, nc)
+  )
+```
+
+```{r}
+eu_data_nested
+```
+
+# Resultatet 
+
+Etter sammenslåingen sitter vi igjen med datasettet eu_data_nested. Datasettet inneholder en rad per land og fire nestede kolonner med data på ulike geografiske nivåer.
+
+```{r}
+dim(eu_data_nested)
+```
+
+```{r}
+eu_data_nested
+```
+
+## Kontrollerer dataene for Tyskland 
+
+```{r}
+eu_data_nested |>
+  filter(nc == "DE") |>
+  select(nc_name, nc, NUTSc_data) |>
+  unnest(NUTSc_data)
+```
+
+## Kontrollere dataene for Frankrike 
+
+```{r}
+eu_data_nested |>
+  filter(nc == "FR") |>
+  select(nc_name, nc, NUTS2_data) |>
+  unnest(NUTS2_data)
+```
+
+Vi kontrollerer datastrukturen ved å hente ut data på nasjonsnivå for Tyskland og NUTS2-nivå for Frankrike. Ved hjelp av unnest( ) kan vi pakke ut de nestede tabellene og undersøke observasjonene på ulike geografiske nivåer.
+
+# Plots som viser utviklingen
+
+Vi skal nå undersøke om forskjellene i verdiskaping mellom regionene innad i de ulike landene har blitt større eller mindre over tid.
+
+## Utviklingen i Gini for de 29 landene 
+
+Vi lager et linjeplot som viser utviklingen i Gini-koeffisenten på nasjonsnivå for alle landene.
+
+Siden vi har samlet alle dataene i eu_data_nested, skal vi nå benytte dette datasettet videre. Ved hjelp av unnest( ) pakker vi ut dataene slik at vi får en observasjon per land og år.
+
+```{r}
+gini_land <- eu_data_nested |>
+  select(nc_name, nc, NUTSc_data) |>
+  unnest(NUTSc_data)
+```
+
+```{r}
+head(gini_land)
+```
+
+```{r}
+#| fig-width: 10
+#| fig-height: 6
+
+gini_land |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_nc,
+      group = nc_name,
+      colour = nc_name
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "Land",
+    title = "Utvikling i regional ulikhet på nasjonsnivå"
+  )
+```
+
+Figuren viser at utviklingen i regionale forskjeller varierer mellom landene. Mens enkelte land har opplevd større utjevning over tid, har andre land hatt økende forskjeller i verdiskaping mellom regionene. Ettersom figuren inneholder mange land, lager vi videre en sortert tabell for å undersøke forskjellene nærmere.
+
+## Sortert tabell for Gini i 2024
+
+For å gjøre det enklere å sammenligne regionale forskjeller mellom landene filtrerer vi datasettet til 2024. Landene sorteres deretter etter Gini-koeffisenten i synkende rekkefølge.
+
+```{r}
+gini_2024 <- gini_land |>
+  filter(time == "2024") |>
+  select(nc_name, gini_nc) |>
+  arrange(desc(gini_nc))
+```
+
+```{r}
+gini_2024 |>
+  flextable() |>
+  colformat_double(
+    j = "gini_nc",
+    digits = 3,
+    na_str = "",
+    nan_str = ""
+  ) |>
+  autofit()
+```
+
+Tabellen viser at Irland har størst regional ulikhet i 2024, etterfulgt av Bulgaria. Finland og Østerrike har derimot de laveste Gini-koeffisentene, noe som indikerer en jevnere fordeling av BNP per innbygger mellom regionene. Kypros og luxembourg mangler Gini-koeffisenter ettersom landene kun består av en NUTS3-region hver.
+
+## Dele landene inn i to grupper
+
+**i)**
+
+For å undersøke hvilke land som har hatt økende eller avtakende regionale forskjeller, sammenligner vi Gini-koeffisenten i 2024 med den første tilgjengelige Gini-koeffisenten for hvert land. Vi fjerner først manglende Gini-verdier og sorterer observasjonene etter år.
+
+```{r}
+gini_endring <- gini_land |>
+  filter(!is.na(gini_nc)) |>
+  mutate(time = as.integer(as.character(time))) |>
+  group_by(nc_name, nc) |>
+  arrange(time, .by_group = TRUE) |>
+  summarise(
+    forste_aar = first(time),
+    siste_aar = last(time),
+    gini_start = first(gini_nc),
+    gini_slutt = last(gini_nc),
+    endring = gini_slutt - gini_start,
+    .groups = "drop"
+  ) |>
+  filter(siste_aar == 2024, forste_aar < 2024)
+```
+
+```{r}
+gini_endring <- gini_endring |>
+  mutate(
+    gruppe = case_when(
+      endring < 0 ~ "Utjevning",
+      endring > 0 ~ "Økt ulikhet",
+      endring == 0 ~ "Ingen endring"
+    )
+  )
+```
+
+```{r}
+gini_endring |>
+  arrange(endring) |>
+  flextable() |>
+  autofit()
+```
+
+```{r}
+gini_endring |>
+  count(gruppe)
+```
+
+Vi beregner endringen i Gini-koeffisenten ved å trekke den første tilgjengelige verdien i 2024. Land med negativ endring klassifiseres som land med regional utjevning, mens land med positiv endring klassifiseres som land med økende regional ulikhet.
+
+**ii)** **Visualisere utviklingen i de to gruppene**
+
+Vi har nå klassifisert landene, men gini_endring inneholder bare en rad per land. For å lage linjeplot trenger vi fortsatt alle årsobservasjonene.
+
+```{r}
+gini_grupper <- gini_land |>
+  left_join(
+    gini_endring |>
+      select(nc, gruppe),
+    by = "nc"
+  )
+```
+
+**Figur 1 - land med regional utjevning:**
+
+```{r}
+gini_grupper |>
+  filter(gruppe == "Utjevning") |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_nc,
+      group = nc_name,
+      colour = nc_name
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "Land",
+    title = "Land med regional utjevning"
+  )
+```
+
+**Figur 2 - Land med økende regional ulikhet:**
+
+```{r}
+gini_grupper |>
+  filter(gruppe == "Økt ulikhet") |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_nc,
+      group = nc_name,
+      colour = nc_name
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "Land",
+    title = "Land med økende regional ulikhet"
+  )
+```
+
+Ved å dele landene inn i to grupper blir det lettere å undersøke forskjeller i utviklingen over tid. Den første gruppen består av land hvor forskjellene mellom regioneen har blitt mindre fra starten av perioden til 2024. Den andre gruppen består av land hvor forskjellene har økt. Utviklingen trenger ikke å være kontinuerlig stigende eller synkende gjennom hele perioden.
+
+## Irland
+
+Irland er spesielt interessant fordi landet har hatt en sterk økonomisk utvikling, samtidig som det har hatt en økning i regionale forskjeller.
+
+**i) Lage et linjeplott på NUTS2-nivå**
+
+Vi pakker ut dataene på NUTS2-nivå og filtrerer datasettet slik at vi kun beholder observasjoner for Irland.
+
+```{r}
+irland_n2 <- eu_data_nested |>
+  filter(nc == "IE") |>
+  select(nc_name, nc, NUTS2_data) |>
+  unnest(NUTS2_data)
+```
+
+```{r}
+irland_n2 |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_n2,
+      group = n2,
+      colour = n2
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "NUTS2-region",
+    title = "Utvikling i regional ulikhet i Irland"
+  )
+```
+
+**ii) Hva skyldes veksten i Irland?**
+
+Figuren viser en økning i regionale forskjeller i Irland, særlig i regioneen IE05 og IE06. En mulig forklaring er at den økonomiske veksten har vært sterkere i enkelte regioner enn i andre. Dette kan skyldes ulik fordeling av næringsaktivitet, investeringer og arbeidsplasser mellom regionene.
+
+Vi kan likevel ikke fastslå en årsakssammenheng, bare ved hjelp av Gini-plottet.
