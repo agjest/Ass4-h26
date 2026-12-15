@@ -26,7 +26,7 @@ execute:
 abstract: (kort sammendrag)
 ---
 
-# Pakker vi har brukt
+**Pakker vi har brukt**
 
 ```{r}
 # Pakkene vi har brukt
@@ -36,7 +36,7 @@ library(restatapi)
 library(flextable)
 ```
 
-# Innledning
+**Innledning**
 
 I denne oppgaven undersøker vi regionale forskjeller i økonomisk verdisaping i Europa i perioden 2000-2024. Vi tar utgangspunkt i regionale BNP- og befolkingsdata fra Eurostat. Vi tar utgangspunkt i NUTS3-regioner, som er mindre geografiske områder i Europa. Ved å bearbeide data har vi muligheten til å undersøke forskjeller på flere regionale nivåer. Vi bruker blant annet BNP per innbygger og Gini-koeffisienter for å undersøke hvordan den økonomiske verdiskapingen er fordelt mellom regionene.
 
@@ -54,11 +54,11 @@ library(broom)
 library(sandwich)
 ```
 
-# 1 Restatapi
+# Restatapi
 
 Vi benytter pakken restatapi for å kommunisere med Eurostat for å hente inn regionale BNP data og befolkningsdata direkte fra Eurostat ved hjelp av et API.
 
-# 2 Toc Eurostat
+# Toc Eurostat
 
 ```{r}
 toc_txt <- get_eurostat_toc(mode = "txt")
@@ -68,7 +68,7 @@ toc_txt <- get_eurostat_toc(mode = "txt")
 View(toc_txt)
 ```
 
-# 3 GDP NUTS3
+# GDP NUTS3
 
 Vi søker etter tabeller som inneholder GDP og NUTS 3 i Eurostats innholdsfortegnelse. Inkluderer store om små bokstaver i søket. Vi benytter filter () for å filtrere ut relevante tabeller og select () for å beholde kolonnene title og code. Resultatet lagres i gdp_tabs.
 
@@ -276,9 +276,9 @@ gdp_check <- gdp |>
 gdp_check
 ```
 
-# 4 Population demo r_pjanaggr3
+# Population demo r_pjanaggr3
 
-## 4.1 
+## (4.1)
 
 Vi søker i Eurostats innholdsfortegnelse etter tabeller som inneholder både populasjon og NUTS 3. Vi benytter regulære uttrykk for å inkludere ulike skrivemåter og både små og store bokstaver.
 
@@ -307,9 +307,9 @@ pop_tabs |>
   autofit()
 ```
 
-## 4.2 
+## (4.2)
 
-### i) 
+### i)
 
 Finner koden for «Average annual population to calculate regional GDP data (thousand persons) by NUTS 3 regions». Koden er nama_10r_3popgdp.
 
@@ -484,7 +484,7 @@ eu_data |>
   count(geo)
 ```
 
-## 4.4
+## (4.4)
 
 Endrer navnet på geo til n3 og benytter str_sub () for å opprettholde variablene n1 og n2 og nc. Dette gjør det mulig å aggregere dataene til ulike ragionale nivåer og nasjonsnivå.
 
@@ -500,7 +500,7 @@ eu_data <- eu_data |>
 eu_data
 ```
 
-## 4.5
+## (4.5)
 
 Endrer navn på variabel.
 
@@ -518,7 +518,7 @@ eu_data |>
 
 Undersøkelsen viser at det er ingen NUTS3-regioner med nullverdier. Det er derfor ikke nødvendig å erstatte noen verdier med NA.
 
-## 4.6
+## (4.6)
 
 Vi undersøker hvor mange NUTS3-regioner det finnes i hvert land ved å gruppere datasettet etter landkode og telle antall ulike regionkoder.
 
@@ -542,7 +542,7 @@ eu_data |>
 
 Resultatet viser at minste verdi for GDP per capita er 2 196, mens største verdi er 199 863. Datasettet inneholder 434 manglende verdier (NA).
 
-## 4.8
+## (4.8)
 
 Benytter case_when() for å opprette variabelen nc_name, som inneholder landets navn basert på landkodene i nc.
 
@@ -589,11 +589,11 @@ eu_data |>
   print(n = 30)
 ```
 
-# 5 Beregning av Gini på NUTS2, NUTS1 og NUTS c nivå
+# Beregning av Gini på NUTS2, NUTS1 og NUTS c nivå
 
 Vi beregner Gini-koeffisienten for hvert år på NUTS2-, NUTS1-, og NUTSc– og EU-nivå for å undersøke forskjeller i verdiskapning per inbygger mellom regionene. En gini-koeffisient nær 0 indikerer små forskjeller, mens en verdi nær 1 indikerer store forskjeller.
 
-## 5.2
+## (5.2)
 
 ### i)
 
@@ -630,7 +630,7 @@ gini_n2 |>
   select(n2, time, pop_n2, gdp_n2, gdp_pc_n2)
 ```
 
-## 5.3
+## (5.3)
 
 ### i)
 
@@ -654,7 +654,7 @@ Vi har 1028 manglende verdier (NA) for variabelen gini_n2. Dette er 53 færre en
 
 Det minste antallet NUTS3-regioner innenfor en NUTS2-region er 1, mens det største antallet er 23. Dette fremkommer av minimuns og maksimumsverdiene for num_reg_n2 i summary () fra oppgave i.
 
-## 5.4
+## (5.4)
 
 ```{r}
 gini_n2 |>
@@ -664,7 +664,7 @@ gini_n2 |>
 
 Vi benytter filter () for å identifisere observasjoner med en gini-koeffisient mindre enn 0.001. Deretter undersøker vi hva som kjennetegner disse regionene, blant annet NUTS3-regioner. Det som kjennetegner de fire observasjonene er at NUTS2-regionene består kun av to NUTS3-regioner.
 
-## 5.5
+## (5.5)
 
 Vi beregner Gini-koeffisienter på NUTS1-nivå med utgangspunkt i GDP per capita og befolkning på NUTS3-nivå. Befolkningen benyttes som vekter, og resultatet lagres i gini_n1.
 
@@ -690,7 +690,7 @@ gini_n1 |>
 
 Gini-koeffisienten på NUTS1-nivå varierer fra 0,01601 til 0,43332. Antall manglende verdier (NA) er 238. Videre ser vi at antall NUTS3-regioner innenfor hver NUTS1-region varierer fra 1 til 96.
 
-## 5.6
+## (5.6)
 
 ### i)
 
@@ -725,3 +725,128 @@ Gini-koeffisienten på landnivå varierer fra 0,1113 til 0,3987, med et gjennoms
 ### iii)
 
 Antall NUTS3-regioner per land varierer fra 1 til 400, med et gjennomsnitt på 42,54, og en median på 20. Dette viser at det er store forskjeller i antall NUTS3-regioner mellom landene.
+
+# "Nestete" datastrukturer 
+
+## Neste data på NUTS3-nivå
+
+For å organisere datane på en mer oversiktlig måte benytter vi nestede datastrukturer. Dette innebærer at vi samler observasjonene for hvert land i egne tibbles. Vi starter med dataene på NUTS3-nivå og tar utgangspunkt i datasettet eu_data.
+
+```{r}
+gini_n3_nest <- eu_data |>
+  group_by(nc_name, nc) |>
+  nest(.key = "NUTS3_data") |>
+  ungroup()
+```
+
+```{r}
+gini_n3_nest
+```
+
+```{r}
+View(gini_n3_nest)
+```
+
+Resultatet er et nestet datasett hvor hvert land representeres av en rad. Kolonnen NUTS3_data inneholder regionale BNP- og befolkningsdata for de ulike årene.
+
+## Neste data på NUTS2-nivå
+
+Videre benytter vi samme fremgangsmåte for dataene på NUTS2-nivå. Vi tar utgangspunkt i gini_n2 og grupperer observasjonene etter land.
+
+```{r}
+gini_NUTS2_nest <- gini_n2 |>
+  group_by(nc_name, nc) |>
+  nest(.key = "NUTS2_data") |>
+  ungroup()
+```
+
+```{r}
+gini_NUTS2_nest
+```
+
+## Neste data på NUTS1-nivå
+
+Vi skal også organisere dataene på NUTS1-nivå i en nestet datastruktur. Dette gjør det mulig å samle informasjon om de større regionene innenfor hvert land.
+
+```{r}
+gini_NUTS1_nest <- gini_n1 |>
+  group_by(nc_name, nc) |>
+  nest(.key = "NUTS1_data") |>
+  ungroup()
+```
+
+```{r}
+gini_NUTS1_nest
+```
+
+## Neste data på nasjonsnivå
+
+Til slutt organiserer vi dataene på nasjonsnivå. Den nestede kolonnen NUTSc_data inneholder blant annet Gini-koeffisienter, BNP og befolkning for hvert land over tid.
+
+```{r}
+gini_NUTSc_nest <- gini_nc |>
+  group_by(nc_name, nc) |>
+  nest(.key = "NUTSc_data") |>
+  ungroup()
+```
+
+```{r}
+gini_NUTSc_nest
+```
+
+## Beregne Gini på EU-nivå
+
+For å undersøke utviklingen i regionale forskjeller på europeisk nivå beregner vi Gini-koeffisenten for samtlige inkluderte NUTS3-regioner for hvert år. Vi bruker BNP per innbygger som utgangspunkt og befolkning som vekter.
+
+```{r}
+gini_NUTSeu_nest <- eu_data |>
+  group_by(time) |>
+  summarise(
+    gini_eu = DescTools::Gini(
+      gdp_pc_n3,
+      weights = pop_n3,
+      na.rm = TRUE
+    ),
+    num_reg_eu = n(),
+    .groups = "drop"
+  )
+```
+
+```{r}
+gini_NUTSeu_nest
+```
+
+## Lage et linjeplot for Europa
+
+For å undersøke hvordan de regionale forskjellene har utviklet seg over tid, benytter vi ggplot( ) til å visualisere Gini-koeffisienten for perioden 2000-2024.
+
+```{r}
+gini_NUTSeu_nest |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_eu
+    )
+  ) +
+  geom_line() +
+  scale_x_continuous(
+    breaks = seq(2000, 2024, 5)
+  ) +
+  expand_limits(y = 0) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    title = "Utvikling i regional ulikhet i Europa"
+  )
+```
+
+En synkende Gini-koeffisient betyr at forskjellene i BNP per inbygger mellom regionene har blitt mindre.
+
+De nøyaktige verdiene i starten og slutten av perioden er:
+
+```{r}
+gini_NUTSeu_nest |>
+  filter(time %in% c("2000", "2024"))
+```
+
+## Ser EUs regionalpolitikk ut til å virke? 
