@@ -1126,3 +1126,289 @@ irland_n2 |>
 Figuren viser en økning i regionale forskjeller i Irland, særlig i regioneen IE05 og IE06. En mulig forklaring er at den økonomiske veksten har vært sterkere i enkelte regioner enn i andre. Dette kan skyldes ulik fordeling av næringsaktivitet, investeringer og arbeidsplasser mellom regionene.
 
 Vi kan likevel ikke fastslå en årsakssammenheng, bare ved hjelp av Gini-plottet.
+
+# Hvordan er verdiskapingen fordelt mellom regionene i ulike land? 
+
+I oppgave 8 undersøker vi forskjeller innad i landene. Nå skal vi gå nærmere inn på enkelte regioner i Spania og Tyskland. Vi ønsker å undersøke om den nasjonale Gini-koeffisenten skjuler større forskjeller innad i enklte regioner.
+
+## Spania
+
+```{r}
+gini_2024 |>
+  filter(nc_name == "Spania")
+```
+
+Spania har en Ginni-koeffisient på omtrent 0,134 i 2024. Dette er relativt lavt sammenlignet med de øvrige landene i datasettet, og indikerer en jevn fordeling av BNP per innbygger mellom regionene. Vi undersøker derfor utviklingen på nUTS2- og NUTS1-nivå for å få en bedre forståelse av de regionale forskjellene.
+
+## Regionale forskjeller i Spania
+
+Vi tar utgangspunkt i de nestede dataene på NTS2-nivå og filtrerer datasettet slik at vi kun beholder observasjoner for Spania. Deretter visualiserer vi utviklingen i Gini-koeffisenten for de ulike regionene.
+
+```{r}
+spania_n2 <- eu_data_nested |>
+  filter(nc == "ES") |>
+  select(nc_name, nc, NUTS2_data) |>
+  unnest(NUTS2_data)
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+
+spania_n2 |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_n2,
+      group = n2,
+      colour = n2
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "NUTS2-region",
+    title = "Regional ulikhet i Spania – NUTS2"
+  ) +
+  theme(legend.position = "bottom")
+```
+
+Figuren viser at graden av regional ulikhet varierer mellom NUTS2-regionene i Spania. Enkelte regioner har opplevd utjevning over tid, mens andre har hatt en økning i forskjellene mellom de underliggende NUTS3-regionene.
+
+**i) Linjeplot på NUTS1-nivå**
+
+```{r}
+spania_n1 <- eu_data_nested |>
+  filter(nc == "ES") |>
+  select(nc_name, nc, NUTS1_data) |>
+  unnest(NUTS1_data)
+```
+
+```{r}
+spania_n1 |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_n1,
+      group = n1,
+      colour = n1
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "NUTS1-region",
+    title = "Regional ulikhet i Spania – NUTS1"
+  ) +
+  theme(legend.position = "bottom")
+```
+
+Dette linje-plotet viser utviklingen i Gini-koeffisentene for NUTS1 regionene i Spania.
+
+**ii) Hva kjennetegner regionene som har hatt økt utjevning?**
+
+For å undersøke hvilke NUTS1-regioner som har hatt størst utjevning, beregner vi endringen i GIni-koeffisenten fra første tilgjengelige observasjon til 2024.
+
+```{r}
+spania_endring <- spania_n1 |>
+  filter(!is.na(gini_n1)) |>
+  mutate(time = as.integer(as.character(time))) |>
+  group_by(n1) |>
+  arrange(time, .by_group = TRUE) |>
+  summarise(
+    forste_aar = first(time),
+    siste_aar = last(time),
+    gini_start = first(gini_n1),
+    gini_slutt = last(gini_n1),
+    endring = gini_slutt - gini_start,
+    .groups = "drop"
+  ) |>
+  filter(siste_aar == 2024, forste_aar < 2024) |>
+  arrange(endring)
+```
+
+```{r}
+spania_endring |>
+  flextable() |>
+  colformat_double(
+    j = c("gini_start", "gini_slutt", "endring"),
+    digits = 3
+  ) |>
+  autofit()
+```
+
+Resulatatene viser at flere av NUTS1-regionene i Spania har opplevd regional utjevning. Utviklingen varierer likevel mellom regionene, og enkelte områder har hatt økende regionale forskjeller. Dette viser at den relativt lave Gini-koeffisenten på nasjonsnivå kan skjole ulik utvikling innad i landet.
+
+## Tyskland
+
+Vi gjør tilsvarende analyse for Tyskland.
+
+```{r}
+gini_2024 |>
+  filter(nc_name == "Tyskland")
+```
+
+Tyskland har en høyere Gini-koeffisent enn Spania i 2024. Dette indikerer at det er større forskjeller i BNP per innbygger mellom de underliggende NUTS3-regionene i Tyskland. For å undersøke hvor i landet forskjellene er størst, analyserer vi utviklingen på NUTS2- og NUTS1-nivå.
+
+## Regionale forskjeller på NUTS2-nivå i Tyskland
+
+**i) Lage et linjeplot**
+
+Vi pakker ut dataene på NUTS2-nivå og filtrerer datasettet til Tyskland. Ettersom landet består av mange regioner, benytter vi et linjeplot uten ulike farger for hver region.
+
+```{r}
+tyskland_n2 <- eu_data_nested |>
+  filter(nc == "DE") |>
+  select(nc_name, nc, NUTS2_data) |>
+  unnest(NUTS2_data)
+```
+
+```{r}
+tyskland_n2 |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_n2,
+      group = n2
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    title = "Regional ulikhet i Tyskland – NUTS2"
+  )
+```
+
+**ii) Hva viser plottet om utviklingen i Tyskland?**
+
+Plottet viser betydelige forskjeller i GIni-koeffisienten mellom NUTS2-regionene i Tyskland. Flere av regionene har hatt en relativt stabil utvikling over tid, mens enkelte har opplevd større endringer. Det er derfor vanskelig å identifisere en felles utvikling for alle regionene i landet.
+
+**iii) Hvor befinner regionene med størst regionale forskjeller seg?**
+
+For å undersøke hvor i Tyskland de regionale forskjellene er størst, identifiserer vi de ti NUTS2-regionene med høyest Gini-koeffisient i 2024. Vi legger til regionnavn og benytter et kart over NUTS2-regionene i Tyskland for å undersøke deres geografiske plassering.
+
+```{r}
+tyskland_n2_2024 <- tyskland_n2 |>
+  filter(time == "2024", !is.na(gini_n2)) |>
+  select(n2, gini_n2, num_reg_n2) |>
+  arrange(desc(gini_n2)) |>
+  slice_head(n = 10)
+```
+
+```{r}
+tyskland_n2_2024 |>
+  flextable() |>
+  colformat_double(
+    j = "gini_n2",
+    digits = 3
+  ) |>
+  autofit()
+```
+
+```{r}
+regionnavn <- dsd_gdp |>
+  filter(concept == "geo") |>
+  select(code, name) |>
+  distinct(code, .keep_all = TRUE)
+```
+
+```{r}
+tyskland_n2_2024 |>
+  left_join(
+    regionnavn,
+    by = c("n2" = "code")
+  ) |>
+  select(n2, name, gini_n2, num_reg_n2) |>
+  flextable() |>
+  colformat_double(
+    j = "gini_n2",
+    digits = 3
+  ) |>
+  autofit()
+```
+
+Resultatene viser at regioner med størst forskjeller i verdiskaping per innbygger hovedsakelig befinner seg i sørlige og vestlige deler av Tyskland. Flere av regionene ligger i delstaten Bayern, blant annet Oberbayern, Mittelfranken og Oberpflaz. Braunschweig som ligger lenger nord i landet, skiller seg ut med den høyeste Gini-koeffisenten på 0,426.
+
+# Regionale forskjeller på NUTS1-nivå i Tyskland
+
+For å undersøke om de regionale forskjellene også kommer frem på et høyere nivå, analyserer vi utviklingen i Gini-koeffisenten på NUTS1-nivå.
+
+```{r}
+tyskland_n1 <- eu_data_nested |>
+  filter(nc == "DE") |>
+  select(nc_name, nc, NUTS1_data) |>
+  unnest(NUTS1_data)
+```
+
+```{r}
+tyskland_n1 |>
+  ggplot(
+    aes(
+      x = as.integer(as.character(time)),
+      y = gini_n1,
+      group = n1,
+      colour = n1
+    )
+  ) +
+  geom_line(na.rm = TRUE) +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "NUTS1-region",
+    title = "Regional ulikhet i Tyskland – NUTS1"
+  )
+```
+
+```{r}
+tyskland_n1_2024 <- tyskland_n1 |>
+  filter(time == "2024") |>
+  select(n1, gini_n1, num_reg_n1) |>
+  arrange(desc(gini_n1))
+```
+
+```{r}
+tyskland_n1_2024 |>
+  flextable() |>
+  line_spacing(space = 0.3) |>
+  colformat_double(
+    j = "gini_n1",
+    digits = 4
+  ) |>
+  autofit()
+```
+
+```{r}
+tyskland_n1_2024 |>
+  left_join(
+    regionnavn,
+    by = c("n1" = "code")
+  ) |>
+  select(n1, name, gini_n1, num_reg_n1) |>
+  flextable() |>
+  colformat_double(
+    j = "gini_n1",
+    digits = 4
+  ) |>
+  autofit()
+```
+
+```{r}
+tyskland_n2_2024 |>
+  mutate(n1 = str_sub(n2, 1, 3)) |>
+  left_join(
+    tyskland_n1_2024 |>
+      select(n1, gini_n1),
+    by = "n1"
+  ) |>
+  flextable() |>
+  autofit()
+```
+
+Resultatene på NUTS1-nivå viser at Hessen og Bayern har de høyeste Gini-koeffisentene i 2024, noe som indikerer større regionale forskjeller i sentrale og sørlige deler av Tyskland. Dette samsvarer i stor gra med resulatene fra oppave 9.4, hvor flere av NUTS2-regionene med høy Gini-koeffisient ligger i Bayern og Hessen.
+
+Braunschweig, som hadde den høyeste Gini-koeffisienten på NUTS1-nivå, ligger derimot i Niedersachsen. Niedersachsen har en lavere Gini-koeffisient enn både Hessen og Bayern på NUTS1-nivå. Dette viser at store økonomiske forskjeller innad i mindre regioner ikke nødvendigvis gjenspeiles like tydelig på et høyere nivå.
+
+Samlet sett finner vi dermed i stor grad det samme geografiske mønstret på begge nivåene, hvor de største regionale forskjellene hovedsakelig befinner seg i sørlige og vestlige deler av Tyskland.
