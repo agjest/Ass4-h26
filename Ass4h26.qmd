@@ -726,7 +726,7 @@ Gini-koeffisienten på landnivå varierer fra 0,1113 til 0,3987, med et gjennoms
 
 Antall NUTS3-regioner per land varierer fra 1 til 400, med et gjennomsnitt på 42,54, og en median på 20. Dette viser at det er store forskjeller i antall NUTS3-regioner mellom landene.
 
-# "Nestete" datastrukturer 
+# "Nestete" datastrukturer
 
 ## Neste data på NUTS3-nivå
 
@@ -849,7 +849,7 @@ gini_NUTSeu_nest |>
   filter(time %in% c("2000", "2024"))
 ```
 
-## Ser EUs regionalpolitikk ut til å virke? 
+## Ser EUs regionalpolitikk ut til å virke?
 
 Plottet viser at Gini-koeffisienten har hatt en synkende utvikling i perioden 2000-2024. Dette indikerer at forskjellene i verdiskaping per innbygger mellom regionene har blitt mindre over tid. Utviklingen samsvarer derfor med formålet med EUs regionalpolitkk. Vi kan likevel ikke fastslå at støtteordningene er årsaken til utjevningen, ettersom også andre faktorer kan ha påvirket utviklingen.
 
@@ -879,7 +879,7 @@ eu_data_nested <- gini_n3_nest |>
 eu_data_nested
 ```
 
-# Resultatet 
+# Resultatet
 
 Etter sammenslåingen sitter vi igjen med datasettet eu_data_nested. Datasettet inneholder en rad per land og fire nestede kolonner med data på ulike geografiske nivåer.
 
@@ -891,7 +891,7 @@ dim(eu_data_nested)
 eu_data_nested
 ```
 
-## Kontrollerer dataene for Tyskland 
+## Kontrollerer dataene for Tyskland
 
 ```{r}
 eu_data_nested |>
@@ -900,7 +900,7 @@ eu_data_nested |>
   unnest(NUTSc_data)
 ```
 
-## Kontrollere dataene for Frankrike 
+## Kontrollere dataene for Frankrike
 
 ```{r}
 eu_data_nested |>
@@ -915,7 +915,7 @@ Vi kontrollerer datastrukturen ved å hente ut data på nasjonsnivå for Tysklan
 
 Vi skal nå undersøke om forskjellene i verdiskaping mellom regionene innad i de ulike landene har blitt større eller mindre over tid.
 
-## Utviklingen i Gini for de 29 landene 
+## Utviklingen i Gini for de 29 landene
 
 Vi lager et linjeplot som viser utviklingen i Gini-koeffisenten på nasjonsnivå for alle landene.
 
@@ -1127,7 +1127,7 @@ Figuren viser en økning i regionale forskjeller i Irland, særlig i regioneen I
 
 Vi kan likevel ikke fastslå en årsakssammenheng, bare ved hjelp av Gini-plottet.
 
-# Hvordan er verdiskapingen fordelt mellom regionene i ulike land? 
+# Hvordan er verdiskapingen fordelt mellom regionene i ulike land?
 
 I oppgave 8 undersøker vi forskjeller innad i landene. Nå skal vi gå nærmere inn på enkelte regioner i Spania og Tyskland. Vi ønsker å undersøke om den nasjonale Gini-koeffisenten skjuler større forskjeller innad i enklte regioner.
 
@@ -1412,3 +1412,78 @@ Resultatene på NUTS1-nivå viser at Hessen og Bayern har de høyeste Gini-koeff
 Braunschweig, som hadde den høyeste Gini-koeffisienten på NUTS1-nivå, ligger derimot i Niedersachsen. Niedersachsen har en lavere Gini-koeffisient enn både Hessen og Bayern på NUTS1-nivå. Dette viser at store økonomiske forskjeller innad i mindre regioner ikke nødvendigvis gjenspeiles like tydelig på et høyere nivå.
 
 Samlet sett finner vi dermed i stor grad det samme geografiske mønstret på begge nivåene, hvor de største regionale forskjellene hovedsakelig befinner seg i sørlige og vestlige deler av Tyskland.
+
+# Regionale forskjeller på NUTS1-nivå i Frankrike 
+
+Frankrike hadde i 2024 en Gini-koeffisient på 0,196 på nasjonalnivå, som tyder på en relativ jevn fordeling av veriskapingen mellom regionene. Vi ser nærmere på utviklingen på NUTS1-nivå. 
+
+## i) Linjeplot for NUTS1-regionene {.unnumbered}
+
+```{r}
+frankrike_n1 <- eu_data_nested |>
+  filter(nc == "FR") |>
+  select(nc_name, nc, NUTS1_data) |>
+  unnest(NUTS1_data)
+
+frankrike_n1 |>
+  filter(!is.na(gini_n1)) |>
+  ggplot(aes(x = as.integer(time), y = gini_n1, colour = n1, group = n1)) +
+  geom_line() +
+  labs(
+    x = "År",
+    y = "Gini-koeffisient",
+    colour = "NUTS1",
+    title = "Gini-koeffisient for NUTS1-regionene i Frankrike"
+  ) +
+  theme_minimal()
+```
+
+# ii) De seks NUTS1- regionene med høyest Gini i 2024 {.unnumbered}
+
+```{r}
+frankrike_n1 |>
+  filter(time == "2024") |>
+  select(n1, gini_n1, num_reg_n1) |>
+  arrange(desc(gini_n1)) |>
+  head(6) |>
+  flextable() |>
+  colformat_double(j = 2, digits = 4)
+```
+
+Tabellen viser at FR1 skiller seg klart ut med Gini-koeffisienten på X i 2024, som er betydelig høyere enn de andre NUTS1-regionene. FR1 er Ile-de-France, som er regionen rundt Paris i den nordlige delen av landet.
+
+## iii) NUTS3 - regionene i FR1 {.unnumbered}
+
+```{r}
+fr1_n3 <- eu_data_nested |>
+  filter(nc == "FR") |>
+  select(NUTS3_data) |>
+  unnest(NUTS3_data) |>
+  filter(n1 == "FR1")
+
+fr1_n3 |>
+  ggplot(aes(x = as.integer(time), y = gdp_pc_n3, colour = n3, group = n3)) +
+  geom_line() +
+  labs(
+    x = "År",
+    y = "BNP per innbygger (PPS)",
+    colour = "NUTS3",
+    title = "BNP per innbygger for NUTS3-regionene i Île-de-France"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+fr1_n3 |>
+  filter(time == "2024") |>
+  select(n3, gdp_pc_n3) |>
+  arrange(desc(gdp_pc_n3)) |>
+  flextable() |>
+  colformat_double(j = 2, digits = 0)
+```
+
+## iv) Hvorfor har FR1 så høy Gini-koeffisient? {.unnumbered}
+
+Plottet og tabellen viser at BNP per innbygger varierer mye mellom NUTS3-regionene i Île-de-France. Paris (FR101) og Hauts-de-Seine (FR105) skiller seg tydelig ut med en BNP per innbygger på henholdsvis om lag 123 000 og 110 000 PPS i 2024. De øvrige regionene ligger mellom 34 000 og 45 000 PPS, med Seine-et-Marne (FR102) og Val-d'Oise (FR108) lavest. BNP per innbygger i Paris er dermed rundt 3,6 ganger så høy som i Seine-et-Marne.
+
+En sannsynlig forklaring er at mye av den økonomiske aktiviteten er samlet i Paris sentrum og i forretningsdistriktet La Défense i Hauts-de-Seine. Her ligger mange hovedkontorer og finansinstitusjoner, og mange som jobber der bor i nabodepartementene. Siden BNP registreres der verdiskapingen skjer og ikke der folk bor, blir BNP per innbygger høy i noen få soner og lavere i resten. Dette gir stor ulikhet innad i regionen og forklarer den høye Gini-koeffisienten for FR1.
