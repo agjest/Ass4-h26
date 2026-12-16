@@ -1626,3 +1626,6 @@ t.test(resultater$koeff, mu = 0, alternative = "greater")
 
 Vi tester H0: gjennomsnittlig koeffisient = 0 mot H1: gjennomsnittlig koeffisient > 0. P-verdien er 0,1713.
 Siden p-verdien er større enn 0,05, kan vi ikke forkaste H0. Gjennomsnittet av koeffisientene for `diff_gdp_per_capita` er dermed ikke signifikant større enn 0. Vi finner altså ikke grunnlag for å si at økonomisk vekst gir systematisk økt utjevning mellom regionene.
+
+
+Bruk av KI: Vi har brukt KI som støtte i arbeidet med oppgaven. KI ble hovedsaklig brukt for å finne og rette feil i kodene, tolke feilmeldinger og løse de. 
