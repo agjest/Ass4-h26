@@ -23,7 +23,8 @@ execute:
   warning: false
   message: false
 
-abstract: (kort sammendrag)
+abstract: |
+  Vi henter regionale BNP- og befolkningsdata fra Eurostat og beregner Gini-koeffisienter for regional verdiskaping på ulike NUTS-nivåer i perioden 2000–2024. Gini-koeffisienten for samtlige NUTS3-regioner faller fra 0,323 i 2000 til 0,245 i 2024, noe som tyder på regional utjevning i Europa samlet. Innad i landene er bildet mer blandet. 9 land har hatt utjevning, mens 18 har fått økte regionale forskjeller. En enkel regresjon per NUTS2-region gir ingen signifikant sammenheng mellom økonomisk vekst og endring i regional ulikhet.
 ---
 
 **Pakker vi har brukt**
@@ -1026,7 +1027,7 @@ gini_endring |>
   count(gruppe)
 ```
 
-Vi beregner endringen i Gini-koeffisenten ved å trekke den første tilgjengelige verdien i 2024. Land med negativ endring klassifiseres som land med regional utjevning, mens land med positiv endring klassifiseres som land med økende regional ulikhet.
+Vi beregner endringen i Gini-koeffisenten ved å trekke den første tilgjengelige verdien fra verdien i 2024. Land med negativ endring klassifiseres som land med regional utjevning, mens land med positiv endring klassifiseres som land med økende regional ulikhet.
 
 **ii)** **Visualisere utviklingen i de to gruppene**
 
@@ -1123,7 +1124,9 @@ irland_n2 |>
 
 **ii) Hva skyldes veksten i Irland?**
 
-Figuren viser en økning i regionale forskjeller i Irland, særlig i regioneen IE05 og IE06. En mulig forklaring er at den økonomiske veksten har vært sterkere i enkelte regioner enn i andre. Dette kan skyldes ulik fordeling av næringsaktivitet, investeringer og arbeidsplasser mellom regionene.
+Figuren viser en økning i regionale forskjeller i Irland, særlig i regionene IE05 og IE06. En mulig forklaring er at den økonomiske veksten har vært sterkere i enkelte regioner enn i andre. Dette kan skyldes ulik fordeling av næringsaktivitet, investeringer og arbeidsplasser mellom regionene.
+
+Den kraftige veksten i Irland skyldes i stor grad multinasjonale selskaper innen teknologi og farmasi, som har lagt virksomhet til landet på grunn av lav selskapsskatt. I 2015 flyttet flere selskaper store immaterielle eiendeler (patenter og rettigheter) til Irland, og BNP økte med over 20 prosent på ett år. Denne aktiviteten er konsentrert i noen få regioner, særlig rundt Dublin (IE06) og Cork (IE05). BNP per innbygger blir derfor svært høy der, noe som øker de regionale forskjellene.
 
 Vi kan likevel ikke fastslå en årsakssammenheng, bare ved hjelp av Gini-plottet.
 
@@ -1138,7 +1141,7 @@ gini_2024 |>
   filter(nc_name == "Spania")
 ```
 
-Spania har en Ginni-koeffisient på omtrent 0,134 i 2024. Dette er relativt lavt sammenlignet med de øvrige landene i datasettet, og indikerer en jevn fordeling av BNP per innbygger mellom regionene. Vi undersøker derfor utviklingen på nUTS2- og NUTS1-nivå for å få en bedre forståelse av de regionale forskjellene.
+Spania har en Ginni-koeffisient på omtrent 0,137 i 2024. Dette er relativt lavt sammenlignet med de øvrige landene i datasettet, og indikerer en jevn fordeling av BNP per innbygger mellom regionene. Vi undersøker derfor utviklingen på nUTS2- og NUTS1-nivå for å få en bedre forståelse av de regionale forskjellene.
 
 ## Regionale forskjeller i Spania
 
@@ -1239,7 +1242,9 @@ spania_endring |>
   autofit()
 ```
 
-Resulatatene viser at flere av NUTS1-regionene i Spania har opplevd regional utjevning. Utviklingen varierer likevel mellom regionene, og enkelte områder har hatt økende regionale forskjeller. Dette viser at den relativt lave Gini-koeffisenten på nasjonsnivå kan skjole ulik utvikling innad i landet.
+Resultatene viser at flere av NUTS1-regionene i Spania har opplevd regional utjevning. Utviklingen varierer likevel mellom regionene, og enkelte områder har hatt økende regionale forskjeller. Dette viser at den relativt lave Gini-koeffisenten på nasjonsnivå kan skjole ulik utvikling innad i landet.
+
+Regionene med størst utjevning er Kanariøyene (ES7), Sør-Spania (ES6), Nordvest (ES1) og Sentrum (ES4). Dette er i hovedsak regioner med lavere BNP per innbygger og mer landlig preg. Øst (ES5), som blant annet omfatter Catalonia med Barcelona, er den eneste regionen med økt ulikhet. Madrid (ES3) består av bare én NUTS3-region og har derfor ingen Gini-koeffisient.
 
 ## Tyskland
 
@@ -1332,7 +1337,7 @@ tyskland_n2_2024 |>
 
 Resultatene viser at regioner med størst forskjeller i verdiskaping per innbygger hovedsakelig befinner seg i sørlige og vestlige deler av Tyskland. Flere av regionene ligger i delstaten Bayern, blant annet Oberbayern, Mittelfranken og Oberpflaz. Braunschweig som ligger lenger nord i landet, skiller seg ut med den høyeste Gini-koeffisenten på 0,426.
 
-# Regionale forskjeller på NUTS1-nivå i Tyskland
+## Regionale forskjeller på NUTS1-nivå i Tyskland
 
 For å undersøke om de regionale forskjellene også kommer frem på et høyere nivå, analyserer vi utviklingen i Gini-koeffisenten på NUTS1-nivå.
 
@@ -1407,9 +1412,9 @@ tyskland_n2_2024 |>
   autofit()
 ```
 
-Resultatene på NUTS1-nivå viser at Hessen og Bayern har de høyeste Gini-koeffisentene i 2024, noe som indikerer større regionale forskjeller i sentrale og sørlige deler av Tyskland. Dette samsvarer i stor gra med resulatene fra oppave 9.4, hvor flere av NUTS2-regionene med høy Gini-koeffisient ligger i Bayern og Hessen.
+Resultatene på NUTS1-nivå viser at Hessen og Bayern har de høyeste Gini-koeffisentene i 2024, noe som indikerer større regionale forskjeller i sentrale og sørlige deler av Tyskland. Dette samsvarer i stor grad med resulatene fra oppgave 9.4, hvor flere av NUTS2-regionene med høy Gini-koeffisient ligger i Bayern og Hessen.
 
-Braunschweig, som hadde den høyeste Gini-koeffisienten på NUTS1-nivå, ligger derimot i Niedersachsen. Niedersachsen har en lavere Gini-koeffisient enn både Hessen og Bayern på NUTS1-nivå. Dette viser at store økonomiske forskjeller innad i mindre regioner ikke nødvendigvis gjenspeiles like tydelig på et høyere nivå.
+Braunschweig, som hadde den høyeste Gini-koeffisienten på NUTS2-nivå, ligger derimot i Niedersachsen. Niedersachsen har en lavere Gini-koeffisient enn både Hessen og Bayern på NUTS1-nivå. Dette viser at store økonomiske forskjeller innad i mindre regioner ikke nødvendigvis gjenspeiles like tydelig på et høyere nivå.
 
 Samlet sett finner vi dermed i stor grad det samme geografiske mønstret på begge nivåene, hvor de største regionale forskjellene hovedsakelig befinner seg i sørlige og vestlige deler av Tyskland.
 
@@ -1417,7 +1422,7 @@ Samlet sett finner vi dermed i stor grad det samme geografiske mønstret på beg
 
 Frankrike hadde i 2024 en Gini-koeffisient på 0,196 på nasjonalnivå, som tyder på en relativ jevn fordeling av veriskapingen mellom regionene. Vi ser nærmere på utviklingen på NUTS1-nivå. 
 
-## i) Linjeplot for NUTS1-regionene {.unnumbered}
+## i) Linjeplot for NUTS1-regionene 
 
 ```{r}
 frankrike_n1 <- eu_data_nested |>
@@ -1438,7 +1443,7 @@ frankrike_n1 |>
   theme_minimal()
 ```
 
-# ii) De seks NUTS1- regionene med høyest Gini i 2024 {.unnumbered}
+## ii) De seks NUTS1- regionene med høyest Gini i 2024 
 
 ```{r}
 frankrike_n1 |>
@@ -1450,9 +1455,9 @@ frankrike_n1 |>
   colformat_double(j = 2, digits = 4)
 ```
 
-Tabellen viser at FR1 skiller seg klart ut med Gini-koeffisienten på X i 2024, som er betydelig høyere enn de andre NUTS1-regionene. FR1 er Ile-de-France, som er regionen rundt Paris i den nordlige delen av landet.
+Tabellen viser at FR1 skiller seg klart ut med Gini-koeffisienten på 0,313 i 2024, som er betydelig høyere enn de andre NUTS1-regionene. FR1 er Ile-de-France, som er regionen rundt Paris i den nordlige delen av landet.
 
-## iii) NUTS3 - regionene i FR1 {.unnumbered}
+## iii) NUTS3 - regionene i FR1 
 
 ```{r}
 fr1_n3 <- eu_data_nested |>
@@ -1482,7 +1487,7 @@ fr1_n3 |>
   colformat_double(j = 2, digits = 0)
 ```
 
-## iv) Hvorfor har FR1 så høy Gini-koeffisient? {.unnumbered}
+## iv) Hvorfor har FR1 så høy Gini-koeffisient? 
 
 Plottet og tabellen viser at BNP per innbygger varierer mye mellom NUTS3-regionene i Île-de-France. Paris (FR101) og Hauts-de-Seine (FR105) skiller seg tydelig ut med en BNP per innbygger på henholdsvis om lag 123 000 og 110 000 PPS i 2024. De øvrige regionene ligger mellom 34 000 og 45 000 PPS, med Seine-et-Marne (FR102) og Val-d'Oise (FR108) lavest. BNP per innbygger i Paris er dermed rundt 3,6 ganger så høy som i Seine-et-Marne.
 
@@ -1492,7 +1497,7 @@ En sannsynlig forklaring er at mye av den økonomiske aktiviteten er samlet i Pa
 
 For å undersøke om økonomisk vekst henger sammen med utjevning mellom regionene ser vi på endringen i variablene fra år til år. Vi bruker modellen `diff_gini_nuts2 ~ diff_gdp_per_capita` og estimerer én regresjon for hver NUTS2-region.
 
-## Datasett med endringer {.unnumbered}
+## Datasett med endringer 
 
 ```{r}
 n3_data <- eu_data_nested |>
@@ -1514,7 +1519,7 @@ NUTS2_diff <- n3_data |>
   nest(.key = "NUTS2_diff")
 ```
 
-## Én modell per NUTS2-region {.unnumbered}
+## Én modell per NUTS2-region 
 
 ```{r}
 NUTS2_diff <- NUTS2_diff |>
@@ -1540,7 +1545,7 @@ resultater <- NUTS2_diff |>
   )
 ```
 
-## Høyest og lavest R² {.unnumbered}
+## Høyest og lavest R² 
 
 ```{r}
 resultater |>
@@ -1552,7 +1557,7 @@ resultater |>
 
 NUTS2-regionen `r resultater |> arrange(desc(r2)) |> slice(1) |> pull(n2)` i `r resultater |> arrange(desc(r2)) |> slice(1) |> pull(nc_name)` har høyest R² med `r resultater |> pull(r2) |> max(na.rm = TRUE) |> round(3)`, mens `r resultater |> arrange(r2) |> slice(1) |> pull(n2)` i `r resultater |> arrange(r2) |> slice(1) |> pull(nc_name)` har lavest med `r resultater |> pull(r2) |> min(na.rm = TRUE) |> round(3)`. For de fleste regionene forklarer modellen lite av variasjonen i endringen i Gini-koeffisienten.
 
-## Høyest koeffisient {.unnumbered}
+## Høyest koeffisient 
 
 ```{r}
 resultater |>
@@ -1564,7 +1569,7 @@ resultater |>
 
 Regionen `r resultater |> arrange(desc(koeff)) |> slice(1) |> pull(n2)` i `r resultater |> arrange(desc(koeff)) |> slice(1) |> pull(nc_name)` har den høyeste koeffisienten for `diff_gdp_per_capita`.
 
-## Antall signifikante koeffisienter {.unnumbered}
+## Antall signifikante koeffisienter 
 
 ```{r}
 resultater |>
@@ -1577,7 +1582,7 @@ resultater |>
 
 `r sum(resultater$p_verdi < 0.05, na.rm = TRUE)` av `r sum(!is.na(resultater$p_verdi))` koeffisienter er signifikante på 5 %-nivå. Siden modellen bare har én forklaringsvariabel, er p-verdien fra `glance()` den samme som p-verdien for koeffisienten.
 
-## Density-plot av koeffisientene {.unnumbered}
+## Density-plot av koeffisientene 
 
 ```{r}
 resultater |>
@@ -1596,7 +1601,7 @@ resultater |>
   theme_minimal()
 ```
 
-## Antall positive koeffisienter {.unnumbered}
+## Antall positive koeffisienter 
 
 ```{r}
 sum(resultater$koeff > 0, na.rm = TRUE)
@@ -1604,7 +1609,7 @@ sum(resultater$koeff > 0, na.rm = TRUE)
 
 `r sum(resultater$koeff > 0, na.rm = TRUE)` av de `r sum(!is.na(resultater$koeff))` koeffisientene er positive.
 
-## Gjennomsnitt og median {.unnumbered}
+## Gjennomsnitt og median 
 
 ```{r}
 print(paste("Mean:", signif(mean(resultater$koeff, na.rm = TRUE), 1)))
@@ -1613,7 +1618,7 @@ print(paste("Median:", signif(median(resultater$koeff, na.rm = TRUE), 1)))
 
 Gjennomsnittet avviker noe fra oppgavens fasit, trolig på grunn av ulik ekstrapolering av 2024-data og oppdateringer i Eurostat-dataene. Medianen er lik.
 
-## t-test {.unnumbered}
+## t-test 
 
 ```{r}
 t.test(resultater$koeff, mu = 0, alternative = "greater")
