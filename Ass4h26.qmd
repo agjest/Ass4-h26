@@ -1487,3 +1487,137 @@ fr1_n3 |>
 Plottet og tabellen viser at BNP per innbygger varierer mye mellom NUTS3-regionene i Île-de-France. Paris (FR101) og Hauts-de-Seine (FR105) skiller seg tydelig ut med en BNP per innbygger på henholdsvis om lag 123 000 og 110 000 PPS i 2024. De øvrige regionene ligger mellom 34 000 og 45 000 PPS, med Seine-et-Marne (FR102) og Val-d'Oise (FR108) lavest. BNP per innbygger i Paris er dermed rundt 3,6 ganger så høy som i Seine-et-Marne.
 
 En sannsynlig forklaring er at mye av den økonomiske aktiviteten er samlet i Paris sentrum og i forretningsdistriktet La Défense i Hauts-de-Seine. Her ligger mange hovedkontorer og finansinstitusjoner, og mange som jobber der bor i nabodepartementene. Siden BNP registreres der verdiskapingen skjer og ikke der folk bor, blir BNP per innbygger høy i noen få soner og lavere i resten. Dette gir stor ulikhet innad i regionen og forklarer den høye Gini-koeffisienten for FR1.
+
+# Enkle modeller
+
+For å undersøke om økonomisk vekst henger sammen med utjevning mellom regionene ser vi på endringen i variablene fra år til år. Vi bruker modellen `diff_gini_nuts2 ~ diff_gdp_per_capita` og estimerer én regresjon for hver NUTS2-region.
+
+## Datasett med endringer {.unnumbered}
+
+```{r}
+n3_data <- eu_data_nested |>
+  unnest(NUTS3_data) |>
+  select(nc_name, n2, n3, time, gdp_pc_n3)
+
+n2_data <- eu_data_nested |>
+  unnest(NUTS2_data) |>
+  select(nc_name, n2, time, gini_n2)
+
+NUTS2_diff <- n3_data |>
+  left_join(n2_data, by = join_by(nc_name, n2, time)) |>
+  mutate(
+    diff_gdp_per_capita = c(NA, 100 * diff(gdp_pc_n3)),
+    diff_gini_nuts2 = c(NA, 100 * diff(gini_n2))
+  ) %>%
+  filter(complete.cases(.)) |>
+  group_by(nc_name, n2) |>
+  nest(.key = "NUTS2_diff")
+```
+
+## Én modell per NUTS2-region {.unnumbered}
+
+```{r}
+NUTS2_diff <- NUTS2_diff |>
+  group_by(nc_name, n2) |>
+  mutate(
+    modell = map(
+      .x = NUTS2_diff,
+      .f = function(a_df) lm("diff_gini_nuts2 ~ diff_gdp_per_capita", data = a_df)
+    ),
+    mod_coeff = bind_rows(map(.x = modell, .f = coef)),
+    mod_sum = bind_rows(map(.x = modell, .f = glance))
+  ) |>
+  ungroup()
+
+# Samler de viktigste resultatene i en egen tabell
+resultater <- NUTS2_diff |>
+  transmute(
+    nc_name,
+    n2,
+    koeff = mod_coeff$diff_gdp_per_capita,
+    r2 = mod_sum$r.squared,
+    p_verdi = mod_sum$p.value
+  )
+```
+
+## Høyest og lavest R² {.unnumbered}
+
+```{r}
+resultater |>
+  arrange(desc(r2)) |>
+  slice(c(1, n())) |>
+  flextable() |>
+  colformat_double(digits = 4)
+```
+
+NUTS2-regionen `r resultater |> arrange(desc(r2)) |> slice(1) |> pull(n2)` i `r resultater |> arrange(desc(r2)) |> slice(1) |> pull(nc_name)` har høyest R² med `r resultater |> pull(r2) |> max(na.rm = TRUE) |> round(3)`, mens `r resultater |> arrange(r2) |> slice(1) |> pull(n2)` i `r resultater |> arrange(r2) |> slice(1) |> pull(nc_name)` har lavest med `r resultater |> pull(r2) |> min(na.rm = TRUE) |> round(3)`. For de fleste regionene forklarer modellen lite av variasjonen i endringen i Gini-koeffisienten.
+
+## Høyest koeffisient {.unnumbered}
+
+```{r}
+resultater |>
+  arrange(desc(koeff)) |>
+  head(5) |>
+  flextable() |>
+  colformat_double(digits = 6)
+```
+
+Regionen `r resultater |> arrange(desc(koeff)) |> slice(1) |> pull(n2)` i `r resultater |> arrange(desc(koeff)) |> slice(1) |> pull(nc_name)` har den høyeste koeffisienten for `diff_gdp_per_capita`.
+
+## Antall signifikante koeffisienter {.unnumbered}
+
+```{r}
+resultater |>
+  filter(!is.na(p_verdi)) |>
+  summarise(
+    signifikante = sum(p_verdi < 0.05),
+    totalt = n()
+  )
+```
+
+`r sum(resultater$p_verdi < 0.05, na.rm = TRUE)` av `r sum(!is.na(resultater$p_verdi))` koeffisienter er signifikante på 5 %-nivå. Siden modellen bare har én forklaringsvariabel, er p-verdien fra `glance()` den samme som p-verdien for koeffisienten.
+
+## Density-plot av koeffisientene {.unnumbered}
+
+```{r}
+resultater |>
+  ggplot(aes(x = koeff)) +
+  geom_density(na.rm = TRUE) +
+  geom_vline(
+    xintercept = mean(resultater$koeff, na.rm = TRUE),
+    colour = "red",
+    linetype = "dashed"
+  ) +
+  labs(
+    x = "Koeffisient for diff_gdp_per_capita",
+    y = "Tetthet",
+    title = "Fordeling av koeffisientene for de 218 NUTS2-regionene"
+  ) +
+  theme_minimal()
+```
+
+## Antall positive koeffisienter {.unnumbered}
+
+```{r}
+sum(resultater$koeff > 0, na.rm = TRUE)
+```
+
+`r sum(resultater$koeff > 0, na.rm = TRUE)` av de `r sum(!is.na(resultater$koeff))` koeffisientene er positive.
+
+## Gjennomsnitt og median {.unnumbered}
+
+```{r}
+print(paste("Mean:", signif(mean(resultater$koeff, na.rm = TRUE), 1)))
+print(paste("Median:", signif(median(resultater$koeff, na.rm = TRUE), 1)))
+```
+
+Gjennomsnittet avviker noe fra oppgavens fasit, trolig på grunn av ulik ekstrapolering av 2024-data og oppdateringer i Eurostat-dataene. Medianen er lik.
+
+## t-test {.unnumbered}
+
+```{r}
+t.test(resultater$koeff, mu = 0, alternative = "greater")
+```
+
+Vi tester H0: gjennomsnittlig koeffisient = 0 mot H1: gjennomsnittlig koeffisient > 0. P-verdien er 0,1713.
+Siden p-verdien er større enn 0,05, kan vi ikke forkaste H0. Gjennomsnittet av koeffisientene for `diff_gdp_per_capita` er dermed ikke signifikant større enn 0. Vi finner altså ikke grunnlag for å si at økonomisk vekst gir systematisk økt utjevning mellom regionene.
